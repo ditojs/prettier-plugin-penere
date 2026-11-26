@@ -50,6 +50,19 @@ export const hasComment = (node, filter) => !!node?.comments?.some(filter)
 export const isLineComment = (comment, options) =>
   !options.printer.isBlockComment(comment)
 
+export const isLiteral = node =>
+  [
+    'Literal',
+    'BooleanLiteral',
+    'BigIntLiteral',
+    'DirectiveLiteral',
+    'NullLiteral',
+    'NumericLiteral',
+    'RegExpLiteral',
+    'StringLiteral',
+    'TemplateLiteral'
+  ].includes(node?.type)
+
 export const isStringLiteral = node => (
   node?.type === 'StringLiteral' ||
   (node?.type === 'Literal' && typeof node.value === 'string')

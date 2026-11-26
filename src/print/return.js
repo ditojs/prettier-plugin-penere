@@ -1,5 +1,5 @@
 import { isDocType, isPreserved } from '../utils.js'
-import { getStartingParentheses } from './binaryish.js'
+import { getStartingParentheses } from './levels.js'
 
 const isBinaryish = node => (
   node?.type === 'BinaryExpression' ||
@@ -38,7 +38,7 @@ export function printReturnStatement(returnDoc, path, options) {
   const parentheses = (
     isPreserved(options, 'operatorWrap') &&
     isBinaryish(argument) &&
-    getStartingParentheses(argument, options)
+    getStartingParentheses(argument)
   )
   const shouldUnwrap = isDocType(open, 'if-break')
     ? open.breakContents === '(' && !!parentheses

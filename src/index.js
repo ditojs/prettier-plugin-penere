@@ -183,7 +183,7 @@ function print(path, options, print, args) {
       options,
       isWrapped(estreePrinter.print(path, options, () => '', args))
     )
-    doc = printBinaryishExpression(path, options, print, args, hasParentheses)
+    doc = printBinaryishExpression(path, options, print, hasParentheses)
     return hasParentheses ? wrap(doc) : doc
   } else {
     doc = estreePrinter.print(path, options, print, args)

@@ -6,11 +6,15 @@ import {
   printLeadingComments
 } from '../comments.js'
 import { cleanDoc } from '../doc-utils.js'
-import { isPreserved } from '../utils.js'
+import { isLiteral } from '../utils.js'
 import { shouldFlatten as shouldFlattenOperators } from '../precedence.js'
-import { isAssignedValue } from './assignment.js'
-import { isConditionStatement } from './condition.js'
-import { hasOperandParentheses, isParenthesized } from './parentheses.js'
+import {
+  getLevel,
+  isBrokenInSource,
+  isEmptyOperand,
+  planLevels
+} from './levels.js'
+import { isParenthesized } from './parentheses.js'
 
 const {
   align,
@@ -27,11 +31,9 @@ const {
 Mirrors `printBinaryishExpression()` in prettier/src/language-js/print/
 binaryish.js, with the Penere changes marked with `PENERE:`:
 
-- Preserve breaks between the operands of binaryish expressions, and propagate
-  them to all operands on the same level (`breakLevels`), which requires
-  printing the expression twice: once to collect the breaks, once to print.
-- Break between parentheses of nested binaryish expressions, adding the
-  parentheses when breaking.
+- Preserve breaks between the operands of binaryish expressions, and break
+  all operands on the same level, as decided per level in `levels.js`.
+- Break between parentheses of nested binaryish expressions that have them.
 - Inline literals, empty objects and arrays, and member expressions on them.
 - Flatten mixed `*` / `/`, leaving parentheses to the author.
 */
@@ -96,19 +98,6 @@ const isBooleanTypeCoercion = node => (
   node.callee.name === 'Boolean'
 )
 
-const isLiteral = node =>
-  [
-    'Literal',
-    'BooleanLiteral',
-    'BigIntLiteral',
-    'DirectiveLiteral',
-    'NullLiteral',
-    'NumericLiteral',
-    'RegExpLiteral',
-    'StringLiteral',
-    'TemplateLiteral'
-  ].includes(node?.type)
-
 const hasComment = node => !!node?.comments?.length
 
 // PENERE: Flatten mixed `*` / `/` as well.
@@ -126,13 +115,7 @@ let uid = 0
 
 `hasParentheses` tells whether the expression is wrapped in parentheses.
 */
-export function printBinaryishExpression(
-  path,
-  options,
-  print,
-  args,
-  hasParentheses
-) {
+export function printBinaryishExpression(path, options, print, hasParentheses) {
   const { node, parent, grandparent, key } = path
   const isInsideParenthesis = (
     key !== 'body' && (
@@ -153,76 +136,21 @@ export function printBinaryishExpression(
     path.root.extra?.__isUsingHackPipeline
   )
 
-  // PENERE: Collect the breaks of all operands on the same level.
-  // PENERE: In conditions, the line break after `(` decides whether the top
-  // level breaks, see `conditionWrap`, like the one after `{` for objects.
-  const breakLevels = args?.breakLevels ?? {
-    ...(
-      isConditionTest(path, options)
-        ? { ignoredLevel: 0, 0: isParenthesizedLevelBroken(node, options) }
-        : {}
-    ),
-    hugs: {}
-  }
-  const level = args?.level ?? 0
-  const prerun = args?.prerun ?? false
-  const isRoot = args?.level === undefined
-  const isFlattened = (
-    isRoot || (
-      isBinaryish(parent) &&
-      !isParenthesized(node, options) &&
-      shouldFlatten(parent.operator, node.operator)
-    )
-  )
-
   moveCommentsIntoParentheses(node, options)
 
-  // PENERE: If an operand has its own parentheses in the source, the line break
-  // after `(` decides whether its level breaks, like the `{` of objects, and
-  // breaks between its operands don't count.
-  const breaksAfterParenthesis = getBreakAfterOwnParenthesis(path, options)
-
-  // PENERE: Expressions wrapped when they break only hug a starting operand,
-  // and not in conditions, whose `(` stays.
-  const isUnhugged = (
-    isRoot &&
-    isWrappedWhenBroken(path, options) && (
-      isConditionTest(path, options) ||
-      !getStartingParentheses(node, options)
-    )
+  // PENERE: How each level prints is decided before printing, see `levels.js`.
+  const level = isBinaryish(parent)
+    ? getLevel(node)
+    : planLevels(path, options)
+  const parts = printBinaryishExpressions(
+    path,
+    options,
+    print,
+    /* isNested */ false,
+    isInsideParenthesis,
+    level
   )
-  const ownLevel = isFlattened ? level : level + 1
-  let levelBreaks
-  const callPrint = prerun => {
-    levelBreaks = isFlattened
-      ? breakLevels
-      : { ...breakLevels, hugs: { ...breakLevels.hugs } }
-    if (breaksAfterParenthesis !== undefined) {
-      levelBreaks.ignoredLevel = ownLevel
-      levelBreaks[ownLevel] = breaksAfterParenthesis
-    }
-    if (isUnhugged) {
-      levelBreaks.unhuggedLevel = ownLevel
-    }
-    return printBinaryishExpressions(
-      path,
-      options,
-      print,
-      /* isNested */ false,
-      isInsideParenthesis,
-      levelBreaks,
-      ownLevel,
-      prerun
-    )
-  }
-
-  if (isRoot) {
-    // Call twice, once to set up all values of `breakLevels`, the second time
-    // to actually print the document.
-    callPrint(true)
-  }
-  const parts = callPrint(prerun)
-  const isHugging = !levelBreaks[ownLevel] && levelBreaks.hugs[ownLevel]
+  const { isHugging } = level
 
   if (isInsideParenthesis && !isCallExpression(parent)) {
     return parts
@@ -261,7 +189,6 @@ export function printBinaryishExpression(
     const comments =
       (
         hasParentheses &&
-        !args?.prerun &&
         node.comments?.some(comment => comment.isInsideParentheses)
       )
         ? printLeadingComments(path, options)
@@ -402,42 +329,12 @@ function printBinaryishExpressions(
   print,
   isNested,
   isInsideParenthesis,
-  breakLevels,
-  level,
-  prerun
+  level
 ) {
   const { node } = path
 
-  // PENERE: Break all operands on this level if the source breaks any of them.
-  breakLevels[level] ||= (
-    level !== breakLevels.ignoredLevel &&
-    isBinaryish(node) && (
-      isPairBroken(node, options) ||
-      isNestedLevelBroken(node, 'right', options) || (
-        !shouldFlatten(node.operator, node.left.operator) &&
-        isNestedLevelBroken(node, 'left', options)
-      )
-    )
-  )
-  // PENERE: An unbroken level hugs operands that break inside, and breaks where
-  // it can't hug, see `isUnhugged`.
-  const hasOperandBreakingInside = (
-    isBinaryish(node) && (
-      breaksInside(node, 'right', options) || (
-        !shouldFlatten(node.operator, node.left.operator) &&
-        breaksInside(node, 'left', options)
-      )
-    )
-  )
-  if (level === breakLevels.unhuggedLevel) {
-    breakLevels[level] ||= hasOperandBreakingInside
-  } else {
-    breakLevels.hugs[level] ||= hasOperandBreakingInside
-  }
-  const printArgs = { breakLevels, level, prerun }
-
   const wrapParts = parts => {
-    if (!prerun && breakLevels[level] && parts.length > 0) {
+    if (level.isBroken && parts.length > 0) {
       // Move the leading comments inside the parentheses. Trailing comments
       // stay after the expression.
       const printed = cleanDoc([printLeadingComments(path, options), ...parts])
@@ -480,19 +377,17 @@ function printBinaryishExpressions(
           print,
           /* isNested */ true,
           isInsideParenthesis,
-          breakLevels,
-          level,
-          prerun
+          level
         ),
       'left'
     )
   } else {
     // PENERE: Push the group itself, so the chain can find the leftmost operand.
-    parts.push(...wrapParts([group(print('left', printArgs))]))
+    parts.push(...wrapParts([group(print('left'))]))
   }
 
   const shouldInline = (
-    !breakLevels[level] &&
+    !level.isBroken &&
     shouldInlineLogicalExpression(node, path.parent, options)
   )
   const rightNodeToCheckComments =
@@ -539,7 +434,7 @@ function printBinaryishExpressions(
   /** @type {Doc} */
   let right
   if (shouldInline) {
-    const rightContent = print('right', printArgs)
+    const rightContent = print('right')
     right = [
       operator,
       hasLeadingOwnLineComment(
@@ -564,13 +459,11 @@ function printBinaryishExpressions(
               print,
               /* isNested */ true,
               isInsideParenthesis,
-              breakLevels,
-              level,
-              prerun
+              level
             ),
           'right'
         )
-      : print('right', printArgs)
+      : print('right')
     if (options.experimentalOperatorPosition === 'start') {
       let comment = ''
       if (commentBeforeOperator) {
@@ -594,11 +487,10 @@ function printBinaryishExpressions(
       right = [operator, ' ', rightContent, rightSuffix]
     } else {
       // PENERE: The operators of a hugging level stay on their line: `) / h`.
-      const isHugging = !breakLevels[level] && breakLevels.hugs[level]
       right = [
         lineBeforeOperator ? line : '',
         operator,
-        lineBeforeOperator || isHugging ? ' ' : line,
+        lineBeforeOperator || level.isHugging ? ' ' : line,
         rightContent,
         rightSuffix
       ]
@@ -610,7 +502,7 @@ function printBinaryishExpressions(
   const { parent } = path
   // PENERE: Group by the breaks of the level, known once its left is printed.
   const shouldBreak = (
-    breakLevels[level] ||
+    level.isBroken ||
     !!node.left.comments?.some(
       comment => comment.trailing && !options.printer.isBlockComment(comment)
     )
@@ -645,118 +537,6 @@ function printBinaryishExpressions(
   }
 
   return parts
-}
-
-// If an operand of a binaryish expression has parentheses of its own in the
-// source, returns whether the source breaks after the opening one, and
-// `undefined` otherwise. The parentheses that Penere prints around whole
-// expressions, e.g. `= (` and `return (`, don't count.
-function getBreakAfterOwnParenthesis(path, options) {
-  const { node, parent, key } = path
-  return isBinaryish(parent) && hasWrittenParentheses(parent, key, options)
-    ? isParenthesizedLevelBroken(node, options)
-    : undefined
-}
-
-const hasBreakAfterParenthesis = (node, options) => {
-  const text = options.originalText
-  const start = options.locStart(node)
-  const opener = util.skipWhitespace(text, start - 1, { backwards: true })
-  return util.hasNewlineInRange(text, opener, start)
-}
-
-// Whether the operand at `key` of a binaryish node has parentheses in the
-// source that it keeps.
-const hasWrittenParentheses = (node, key, options) => (
-  isParenthesized(node[key], options) &&
-  hasOperandParentheses(node[key], node, key, options)
-)
-
-// Whether the operand at `key` of a binaryish node prints in broken
-// parentheses: written ones with a break after `(`, or added ones.
-function isBrokenOperand(node, key, options) {
-  const operand = node[key]
-  return (
-    isBinaryish(operand) &&
-    // Left operands of the same precedence are part of the level:
-    !(key === 'left' && shouldFlatten(node.operator, operand.operator)) &&
-    hasOperandParentheses(operand, node, key, options) &&
-    // The ones `clarifyMixedOperators` adds break with their level:
-    (
-      isParenthesized(operand, options)
-        ? isParenthesizedLevelBroken(operand, options)
-        : isLevelBroken(operand, options)
-    )
-  )
-}
-
-// Whether the operand at `key` of a binaryish node breaks inside, in broken
-// parentheses, or in an unbroken level of its own that has such an operand.
-function breaksInside(node, key, options) {
-  const operand = node[key]
-  let breaks = false
-  if (isBinaryish(operand)) {
-    const hasOperandBreakingInside = () => (
-      breaksInside(operand, 'right', options) ||
-      breaksInside(operand, 'left', options)
-    )
-    if (key === 'left' && shouldFlatten(node.operator, operand.operator)) {
-      breaks = hasOperandBreakingInside()
-    } else {
-      const isOperandLevelBroken = hasWrittenParentheses(node, key, options)
-        ? isParenthesizedLevelBroken(operand, options)
-        : isLevelBroken(operand, options)
-      breaks = (
-        isBrokenOperand(node, key, options) ||
-        (!isOperandLevelBroken && hasOperandBreakingInside())
-      )
-    }
-  }
-  return breaks
-}
-
-// Returns 'written' or 'added' for the parentheses of a broken first operand
-// that take the place of the wrapping ones, as in `(` … `) / h`, and null if
-// the expression doesn't start with one or breaks after it.
-export function getStartingParentheses(node, options) {
-  for (let current = node; isBinaryish(current); current = current.left) {
-    const { left } = current
-    if (isPairBroken(current, options) || !isBinaryish(left)) {
-      return null
-    }
-    if (!shouldFlatten(current.operator, left.operator)) {
-      const isStarting = (
-        isBrokenOperand(current, 'left', options) &&
-        !util.hasNewlineInRange(
-          options.originalText,
-          getLeftOperandEnd(left, options),
-          options.locEnd(node)
-        )
-      )
-      return isStarting
-        ? hasWrittenParentheses(current, 'left', options)
-          ? 'written'
-          : 'added'
-        : null
-    }
-  }
-  return null
-}
-
-// Whether Penere wraps the expression in parentheses when it breaks: after
-// `=`, `return`, `throw` and `=>`, and in the `(` of conditions.
-const isWrappedWhenBroken = (path, options) => {
-  const { parent, key } = path
-  return (
-    ['ReturnStatement', 'ThrowStatement'].includes(parent.type) ||
-    (key === 'test' && isConditionStatement(parent)) ||
-    (key === 'body' && parent.type === 'ArrowFunctionExpression') || (
-      isAssignedValue(path) && (
-        hasLeadingOwnLineComment(options.originalText, path.node, options) ||
-        !shouldInlineLogicalExpression(path.node, parent, options)
-      )
-    )
-  )
 }
 
 // Moves the node's leading comments that follow an opening parenthesis in the
@@ -802,68 +582,9 @@ function moveCommentsIntoParentheses(node, options) {
   }
 }
 
-// Whether the expression is the condition of an `if`, `while` or `do … while`
-// statement, the breaks of which are handled by `conditionWrap`.
-const isConditionTest = (path, options) => (
-  path.key === 'test' &&
-  ['IfStatement', 'WhileStatement', 'DoWhileStatement'].includes(
-    path.parent.type
-  ) &&
-  isPreserved(options, 'conditionWrap')
-)
-
-// Whether the source breaks between any of the operands of the expression's
-// level, i.e. the expression and its flattened left operands.
-function isLevelBroken(node, options) {
-  for (let current = node; isBinaryish(current); current = current.left) {
-    if (
-      isPairBroken(current, options) ||
-      isNestedLevelBroken(current, 'right', options)
-    ) {
-      return true
-    }
-    // Left operands of the same precedence are part of the level, also in
-    // parentheses, which the printer drops, like stock Prettier.
-    if (
-      !isBinaryish(current.left) ||
-      !shouldFlatten(current.operator, current.left.operator)
-    ) {
-      return isNestedLevelBroken(current, 'left', options)
-    }
-  }
-  return false
-}
-
-// Whether the level of an operand in written parentheses breaks: after the
-// `(`, see rule 3, or in a nested level without parentheses, which shares its
-// lines with it.
-function isParenthesizedLevelBroken(node, options) {
-  if (hasBreakAfterParenthesis(node, options)) {
-    return true
-  }
-  for (let current = node; isBinaryish(current); current = current.left) {
-    if (isNestedLevelBroken(current, 'right', options)) {
-      return true
-    }
-    if (
-      !isBinaryish(current.left) ||
-      !shouldFlatten(current.operator, current.left.operator)
-    ) {
-      return isNestedLevelBroken(current, 'left', options)
-    }
-  }
-  return false
-}
-
-// Whether the operand at `key` is a nested level without parentheses that
-// breaks, which shares its lines with the level around it.
-const isNestedLevelBroken = (node, key, options) => (
-  isBinaryish(node[key]) &&
-  !hasOperandParentheses(node[key], node, key, options) &&
-  isLevelBroken(node[key], options)
-)
-
-// Whether the doc is a group that breaks between parentheses, as printed above:
+// Whether the doc is a group that breaks between parentheses, as printed above.
+// This asks the doc and not the plan, as the parentheses also break for what
+// breaks in other constructs inside them, e.g. the arguments of a call:
 // `group([ifBreak("("), indent([softline, ...]), softline, ifBreak(")")])`, or
 // `["(", group([indent([softline, ...]), softline]), ")"]`.
 function isBreakingParenthesizedGroup(printedDoc) {
@@ -886,83 +607,6 @@ function isBreakingParenthesizedGroup(printedDoc) {
   )
 }
 
-// PENERE: Preserve breaks between the left and right operands, except before
-// empty operands, which are kept on the operator's line. Breaks inside the
-// parentheses around binaryish operands belong to them.
-export function shouldBreakBinaryish(node, options) {
-  return (
-    !isEmptyOperand(node.right) &&
-    util.hasNewlineInRange(
-      options.originalText,
-      getLeftOperandEnd(node.left, options),
-      getRightOperandStart(node, options)
-    )
-  )
-}
-
-// The start of a node's right operand, at the `(` of binaryish ones.
-function getRightOperandStart(node, options) {
-  return isBinaryish(node.right)
-    ? util.getNextNonSpaceNonCommentCharacterIndex(
-        options.originalText,
-        getOperatorEnd(node, options)
-      )
-    : options.locStart(node.right)
-}
-
-// The end of a binaryish node's operator in the source.
-function getOperatorEnd(node, options) {
-  const text = options.originalText
-  let operator = util.getNextNonSpaceNonCommentCharacterIndex(
-    text,
-    getLeftOperandEnd(node.left, options)
-  )
-  while (text[operator] === ')') {
-    operator = util.getNextNonSpaceNonCommentCharacterIndex(text, operator + 1)
-  }
-  return operator + node.operator.length
-}
-
-// Whether the source breaks between the node's operands, apart from breaks
-// before broken parentheses, whose `(` stays on the operator's line.
-function isPairBroken(node, options) {
-  return (
-    shouldBreakBinaryish(node, options) &&
-    !isBrokenOperand(node, 'right', options)
-  )
-}
-
-// The end of a left operand, after the closing parentheses around binaryish
-// ones, which Penere keeps. Breaks before the parentheses that it drops count.
-function getLeftOperandEnd(node, options) {
-  const text = options.originalText
-  let end = options.locEnd(node)
-  if (isBinaryish(node)) {
-    let next = util.getNextNonSpaceNonCommentCharacterIndex(text, end)
-    while (text[next] === ')') {
-      end = next + 1
-      next = util.getNextNonSpaceNonCommentCharacterIndex(text, end)
-    }
-  }
-  return end
-}
-
-// Empty literals, that never cause breaks before them.
-const isEmptyLiteral = node => (
-  (isLiteral(node) && node.value === '') ||
-  (node.type === 'ObjectExpression' && node.properties.length === 0) ||
-  (node.type === 'ArrayExpression' && node.elements.length === 0)
-)
-
-// Empty operands, that are kept on the line of the operator.
-const isEmptyOperand = node => (
-  isEmptyLiteral(node) || (
-    node.type === 'TemplateLiteral' &&
-    node.expressions.length === 0 &&
-    node.quasis[0]?.value.raw === ''
-  )
-)
-
 export function shouldInlineLogicalExpression(node, parent, options) {
   if (
     node.type !== 'LogicalExpression' &&
@@ -976,7 +620,7 @@ export function shouldInlineLogicalExpression(node, parent, options) {
   }
 
   // PENERE: Don't inline what breaks in the source.
-  if (isLevelBroken(node, options)) {
+  if (isBrokenInSource(node)) {
     return false
   }
 

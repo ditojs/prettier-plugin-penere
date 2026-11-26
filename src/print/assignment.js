@@ -1,10 +1,8 @@
 import { doc, util } from 'prettier'
 import { hasLeadingOwnLineComment } from '../comments.js'
 import { isDocType, isPreserved, replaceDocs } from '../utils.js'
-import {
-  getStartingParentheses,
-  shouldInlineLogicalExpression
-} from './binaryish.js'
+import { shouldInlineLogicalExpression } from './binaryish.js'
+import { getStartingParentheses } from './levels.js'
 
 const {
   conditionalGroup,
@@ -41,6 +39,13 @@ export const isAssignmentLike = node => (
 export const isAssignedValue = path => (
   isAssignmentLike(path.parent) &&
   path.key === rightPropertyNames[path.parent.type]
+)
+
+// Whether the assignment wraps its binaryish right-hand side in parentheses
+// when it breaks, instead of inlining its last operand.
+export const shouldWrapRightSide = (rightNode, node, options) => (
+  hasLeadingOwnLineComment(options.originalText, rightNode, options) ||
+  !shouldInlineLogicalExpression(rightNode, node, options)
 )
 
 const isBinaryish = node => (
@@ -87,15 +92,10 @@ export function printAssignment(assignmentDoc, path, options, nodeDocs) {
     const [leftDoc, operator] = printed.contents
     // The parentheses of the first operand take the place of the ones around
     // broken right-hand sides:
-    if (getStartingParentheses(rightNode, options)) {
+    if (getStartingParentheses(rightNode)) {
       return group([leftDoc, operator, ' ', rightDoc])
     }
-    const shouldBreakAfterOperator = (
-      hasLeadingOwnLineComment(options.originalText, rightNode, options) ||
-      !shouldInlineLogicalExpression(rightNode, node, options)
-    )
-
-    if (shouldBreakAfterOperator) {
+    if (shouldWrapRightSide(rightNode, node, options)) {
       return group([
         leftDoc,
         operator,
@@ -231,7 +231,7 @@ export function printArrowFunction(arrowDoc, path, options) {
     replaced = true
     const [indented, ...rest] = [body.contents].flat().filter(Boolean)
     if (
-      getStartingParentheses(node.body, options) &&
+      getStartingParentheses(node.body) &&
       isDocType(indented, 'indent') &&
       !rest.length
     ) {
