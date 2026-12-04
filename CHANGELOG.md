@@ -2,6 +2,12 @@
 
 The changes of each release of Penere.
 
+## 0.6.2 (2026-12-04)
+
+### Fixes
+
+- `operatorWrap` keeps a level's operators on the lines around operands that stay expanded, like objects, arrays and calls that break after their opener, so formatting twice no longer changes them. Such an operand also stays on the line of the operator before it, as written: `}) || …`.
+
 ## 0.6.1 (2026-11-26)
 
 ### Behaviour changes
