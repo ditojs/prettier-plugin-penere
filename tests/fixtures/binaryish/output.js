@@ -471,8 +471,7 @@ function ternary1() {
         type: "String",
         default: null,
         context: this.getFileContext(file, index),
-      }) ||
-      file.type.startsWith("image/") && file.url
+      }) || file.type.startsWith("image/") && file.url
     : null;
 }
 

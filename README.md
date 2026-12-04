@@ -380,9 +380,9 @@ that doesn't break stays on one line if it fits.
 - After `return`, `throw`, `=` and `=>`, and in conditions, a broken
   expression is wrapped in parentheses. One that only breaks inside the
   parentheses of its first operand isn't: `x = (` … `) / h`.
-- A level that doesn't break keeps its operators on the lines around the
-  parentheses of operands that break, as in `a && (` and `) / h`, however long
-  these lines get.
+- A level that doesn't break keeps its operators on the lines around operands
+  that break inside, as in `a && (`, `a || {` and `) / h`, however long these
+  lines get.
 - Parentheses break after `(` only when the level inside them breaks, and hug
   it otherwise. For the ones you write, the line break after `(` decides, like
   the `{` of objects: to bring the level back onto one line, remove that one.

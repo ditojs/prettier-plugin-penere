@@ -14,7 +14,8 @@ operands are the right ones of these nodes and the left one of the last.
   {
     // The facts from the source, see `collectLevel()`:
     isBrokenInSource,         // The source breaks between its operands.
-    hasOperandBreakingInside, // An operand breaks in parentheses.
+    hasLevelBreakingInside,   // An operand level breaks in parentheses.
+    hasOperandBreakingInside, // An operand breaks inside, also an object.
     hasNestedLevelBroken,     // A nested level without parentheses breaks.
     startingParentheses,      // See `getStartingParentheses()`.
     // The decision, see `decideLevel()`:
@@ -48,10 +49,13 @@ export function planLevels(path, options) {
     // The line break after `(` decides in conditions, see `conditionWrap`:
     hasOpeningParenthesis: isCondition,
     // Expressions that Penere wraps when they break only hug a starting
-    // operand, and not in conditions, whose `(` stays:
+    // operand or ones that aren't levels, and nothing in conditions, whose `(`
+    // stays:
     canHug: !(
-      isWrappedWhenBroken(path, options) &&
-      (isCondition || !level.startingParentheses)
+      isWrappedWhenBroken(path, options) && (
+        isCondition ||
+        !level.startingParentheses && level.hasLevelBreakingInside
+      )
     )
   })
 }
@@ -110,12 +114,15 @@ function collectLevel(top, options) {
         !hasParentheses &&
         operandLevel.isBroken
       ),
-      breaksInside: (
+      levelBreaksInside: (
         !!operandLevel && (
           (hasParentheses && operandLevel.isBroken) ||
-          (!operandLevel.isBroken && operandLevel.hasOperandBreakingInside)
+          (!operandLevel.isBroken && operandLevel.hasLevelBreakingInside)
         )
-      )
+      ),
+      breaksInside: operandLevel
+        ? (hasParentheses && operandLevel.isBroken) || operandLevel.isHugging
+        : isExpandedInSource(operand, options)
     }
   })
   const getOperand = node =>
@@ -145,6 +152,7 @@ function collectLevel(top, options) {
   const level = {
     isBrokenInSource: hasPairBroken || hasNestedLevelBroken,
     hasNestedLevelBroken,
+    hasLevelBreakingInside: operands.some(operand => operand.levelBreaksInside),
     hasOperandBreakingInside: operands.some(operand => operand.breaksInside),
     startingParentheses: isStarting
       ? isParenthesized(last.left, options)
@@ -251,6 +259,67 @@ function getLeftOperandEnd(node, options) {
     }
   }
   return end
+}
+
+// Whether an operand that isn't a level stays expanded: objects, arrays and
+// calls if the source breaks right after their opener, as Penere joins them
+// otherwise, or if something inside them stays expanded, like a last argument
+// that is hugged, and member chains that break before a member. Other operands
+// break inside if they do in the source.
+function isExpandedInSource(node, options) {
+  const text = options.originalText
+  const isBrokenAfter = index =>
+    util.hasNewlineInRange(
+      text,
+      index,
+      util.getNextNonSpaceNonCommentCharacterIndex(text, index + 1)
+    )
+  const isExpanded = node => !!node && isExpandedInSource(node, options)
+  switch (node.type) {
+    case 'ObjectExpression':
+    case 'ArrayExpression':
+      return (
+        isBrokenAfter(options.locStart(node)) ||
+        (node.properties ?? node.elements).some(isExpanded)
+      )
+    case 'Property':
+    case 'ObjectProperty':
+      return isExpanded(node.value)
+    case 'SpreadElement':
+      return isExpanded(node.argument)
+    case 'CallExpression':
+    case 'OptionalCallExpression':
+    case 'NewExpression': {
+      let opener = util.getNextNonSpaceNonCommentCharacterIndex(
+        text,
+        options.locEnd(node.typeArguments ?? node.callee)
+      )
+      if (text.startsWith('?.', opener)) {
+        opener = util.getNextNonSpaceNonCommentCharacterIndex(text, opener + 2)
+      }
+      return (
+        (text[opener] === '(' && isBrokenAfter(opener)) ||
+        isExpanded(node.callee) ||
+        node.arguments.some(isExpanded)
+      )
+    }
+    case 'MemberExpression':
+    case 'OptionalMemberExpression':
+      return (
+        isExpanded(node.object) ||
+        util.hasNewlineInRange(
+          text,
+          options.locEnd(node.object),
+          options.locStart(node.property)
+        )
+      )
+    default:
+      return util.hasNewlineInRange(
+        text,
+        options.locStart(node),
+        options.locEnd(node)
+      )
+  }
 }
 
 // Empty operands, that are kept on the line of the operator.
