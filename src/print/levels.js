@@ -2,6 +2,7 @@ import { util } from 'prettier'
 import { shouldFlatten as shouldFlattenOperators } from '../precedence.js'
 import { isLiteral, isPreserved } from '../utils.js'
 import { isAssignedValue, shouldWrapRightSide } from './assignment.js'
+import { hasArgumentsBroken } from './call-expression.js'
 import { isConditionStatement } from './condition.js'
 import { hasOperandParentheses, isParenthesized } from './parentheses.js'
 
@@ -268,11 +269,11 @@ const hasKeptParentheses = node => (
   node.type === 'ConditionalExpression'
 )
 
-// Whether an operand that isn't a level stays expanded: objects, arrays and
-// calls if the source breaks right after their opener, as Penere joins them
-// otherwise, or if something inside them stays expanded, like a last argument
-// that is hugged, and member chains that break before a member. Other operands
-// break inside if they do in the source.
+// Whether an operand that isn't a level stays expanded: objects and arrays if
+// the source breaks right after their opener, as Penere joins them otherwise,
+// calls whose arguments break, or if something inside them stays expanded,
+// like a last argument that is hugged, and member chains that break before a
+// member. Other operands break inside if they do in the source.
 function isExpandedInSource(node, options) {
   const text = options.originalText
   const isBrokenAfter = index =>
@@ -296,20 +297,12 @@ function isExpandedInSource(node, options) {
       return isExpanded(node.argument)
     case 'CallExpression':
     case 'OptionalCallExpression':
-    case 'NewExpression': {
-      let opener = util.getNextNonSpaceNonCommentCharacterIndex(
-        text,
-        options.locEnd(node.typeArguments ?? node.callee)
-      )
-      if (text.startsWith('?.', opener)) {
-        opener = util.getNextNonSpaceNonCommentCharacterIndex(text, opener + 2)
-      }
+    case 'NewExpression':
       return (
-        (text[opener] === '(' && isBrokenAfter(opener)) ||
+        hasArgumentsBroken(node, options) ||
         isExpanded(node.callee) ||
         node.arguments.some(isExpanded)
       )
-    }
     case 'MemberExpression':
     case 'OptionalMemberExpression':
       return (

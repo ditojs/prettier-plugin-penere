@@ -723,3 +723,15 @@ function closingComment3() {
     ) / h
   );
 }
+
+const brokenArgument1 = (
+  (call(
+    aaaa, bbbb,
+  ) === { key: cccc }) === dddd
+);
+
+const brokenArgument2 = (
+  call(
+    aaaa, bbbb,
+  ) === cccc
+);

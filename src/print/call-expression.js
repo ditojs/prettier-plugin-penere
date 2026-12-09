@@ -59,7 +59,12 @@ export function printCall(
 ) {
   const breakingCalls = new Map(
     [...argumentDocs]
-      .filter(([call, docs]) => shouldBreakArguments(call, docs, options))
+      .filter(
+        ([call, docs]) => (
+          docs.length === call.arguments.length &&
+          hasArgumentsBroken(call, options)
+        )
+      )
       .map(([call, docs]) => [docs[0], { call, docs }])
   )
 
@@ -114,9 +119,9 @@ export function printCall(
   )
 }
 
-// Preserve line breaks in call arguments: if the source breaks before the first
-// argument, break all of them.
-function shouldBreakArguments(call, argumentDocs, options) {
+// Whether the call's arguments break: if the source breaks before the first
+// one, all of them break, see `argumentWrap`.
+export function hasArgumentsBroken(call, options) {
   const args = call.arguments
   const opener = (
     call.typeArguments ??
@@ -126,7 +131,6 @@ function shouldBreakArguments(call, argumentDocs, options) {
   )
   return (
     isPreserved(options, 'argumentWrap') &&
-    argumentDocs.length === args.length &&
     args.length > 0 &&
     util.hasNewlineInRange(
       options.originalText,
