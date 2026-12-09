@@ -4,7 +4,7 @@ import * as prettier from 'prettier'
 import penere from '../src/index.js'
 
 // Random expressions with random line breaks and parentheses, also inside
-// calls, arrays and objects as operands, in the contexts
+// calls, arrays, objects and conditionals as operands, in the contexts
 // that `operatorWrap` treats differently. Penere has to print each one so that
 // formatting it again changes nothing, and without changing what it means.
 // Line breaks for width aren't covered: a parenthesized operand that only
@@ -66,6 +66,16 @@ function createExpression(random, depth) {
     return `${open}${separator}${items.join(',' + (separator || ' '))}${
       separator
     }${close}`
+  }
+  if (kind < 0.5) {
+    const [test, consequent, alternate] = Array.from(
+      { length: 3 },
+      () => createExpression(random, depth - 1)
+    )
+    const expression = [test, '?', consequent, ':', alternate].reduce(
+      (expression, part) => expression + space() + part
+    )
+    return random() < 0.5 ? `(${space()}${expression}${space()})` : expression
   }
   const operator = pick(operators)
   const operands = Array.from(

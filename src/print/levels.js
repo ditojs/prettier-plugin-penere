@@ -211,7 +211,7 @@ const hasBreakAfterParenthesis = (node, options) => {
 
 // Whether the source breaks between the left and right operands, apart from
 // before empty operands, which stay on the operator's line. Breaks inside the
-// parentheses around binaryish operands belong to them.
+// parentheses that Penere keeps around operands belong to them.
 function shouldBreakBinaryish(node, options) {
   return (
     !isEmptyOperand(node.right) &&
@@ -223,9 +223,9 @@ function shouldBreakBinaryish(node, options) {
   )
 }
 
-// The start of a node's right operand, at the `(` of binaryish ones.
+// The start of a node's right operand, at its `(` if Penere keeps it.
 function getRightOperandStart(node, options) {
-  return isBinaryish(node.right)
+  return hasKeptParentheses(node.right)
     ? util.getNextNonSpaceNonCommentCharacterIndex(
         options.originalText,
         getOperatorEnd(node, options)
@@ -246,12 +246,12 @@ function getOperatorEnd(node, options) {
   return operator + node.operator.length
 }
 
-// The end of a left operand, after the closing parentheses around binaryish
-// ones, which Penere keeps. Breaks before the parentheses that it drops count.
+// The end of a left operand, after its closing parentheses if Penere keeps
+// them. Breaks before the parentheses that it drops count.
 function getLeftOperandEnd(node, options) {
   const text = options.originalText
   let end = options.locEnd(node)
-  if (isBinaryish(node)) {
+  if (hasKeptParentheses(node)) {
     let next = util.getNextNonSpaceNonCommentCharacterIndex(text, end)
     while (text[next] === ')') {
       end = next + 1
@@ -260,6 +260,13 @@ function getLeftOperandEnd(node, options) {
   }
   return end
 }
+
+// Operands whose parentheses Penere keeps: binaryish ones, and conditionals,
+// which need them.
+const hasKeptParentheses = node => (
+  isBinaryish(node) ||
+  node.type === 'ConditionalExpression'
+)
 
 // Whether an operand that isn't a level stays expanded: objects, arrays and
 // calls if the source breaks right after their opener, as Penere joins them
