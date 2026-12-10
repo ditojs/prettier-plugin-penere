@@ -2,6 +2,14 @@
 
 The changes of each release of Penere.
 
+## 0.6.3 (2026-12-10)
+
+### Fixes
+
+- `operatorWrap` counts line breaks inside the parentheses of conditional operands as part of the conditional, like those of nested expressions, so formatting twice no longer breaks the level around them: `(` … `) - d`, `d - (` … `)`.
+- A call that breaks before its first argument, also inside the argument's own parentheses as in `call((`, stays expanded as an operand, and its level stays on the lines around it.
+- A conditional operand that spans lines without breaking before its consequent no longer keeps the operators of its level on their lines, so a level that is too long breaks between its operands instead of inside a nested one.
+
 ## 0.6.2 (2026-12-04)
 
 ### Fixes
