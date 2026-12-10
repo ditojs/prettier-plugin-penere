@@ -703,3 +703,6 @@ const brokenArgument1 = (call((
 
 const brokenArgument2 = call((
   aaaa), bbbb) === cccc
+
+const joinedTernary = (condition ? isReady
+  : other) + alphabetical * betamaxwell * gammaray * deltaforce * epsilon + zeta

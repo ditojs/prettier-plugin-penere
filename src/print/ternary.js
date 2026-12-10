@@ -34,22 +34,12 @@ export function printTernary(ternaryDoc, path, options) {
   ) {
     return ternaryDoc
   }
-  const consequent = node[consequentProperties[node.type]]
   // Only the outermost conditional of a chain is grouped.
   const isOutermost = (
     parent.type !== node.type ||
     testProperties[node.type].some(property => parent[property] === node)
   )
-  // Break if the consequent is moved to a new line in the source.
-  const shouldBreak = (
-    isOutermost &&
-    !!consequent &&
-    util.hasNewlineInRange(
-      options.originalText,
-      options.locStart(node),
-      options.locStart(consequent)
-    )
-  )
+  const shouldBreak = isOutermost && isTernaryBroken(node, options)
   const printed = shouldBreak
     ? (breakTernaryGroup(ternaryDoc) ?? ternaryDoc)
     : ternaryDoc
@@ -67,6 +57,22 @@ export function printTernary(ternaryDoc, path, options) {
   )
     ? ['(', group([indent([softline, printed[1]]), softline]), ')']
     : printed
+}
+
+// Whether the conditional breaks: if the source moves its consequent to a new
+// line, see `ternaryWrap`.
+export function isTernaryBroken(node, options) {
+  const consequent = node[consequentProperties[node.type]]
+  return (
+    isPreserved(options, 'ternaryWrap') &&
+    !options.experimentalTernaries &&
+    !!consequent &&
+    util.hasNewlineInRange(
+      options.originalText,
+      options.locStart(node),
+      options.locStart(consequent)
+    )
+  )
 }
 
 function breakTernaryGroup(doc) {

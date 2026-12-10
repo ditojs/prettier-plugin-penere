@@ -735,3 +735,9 @@ const brokenArgument2 = (
     aaaa, bbbb,
   ) === cccc
 );
+
+const joinedTernary = (
+  (condition ? isReady : other) +
+  alphabetical * betamaxwell * gammaray * deltaforce * epsilon +
+  zeta
+);
