@@ -2,6 +2,16 @@
 
 The changes of each release of Penere.
 
+## 0.7.0 (2026-12-11)
+
+### Behaviour changes
+
+- `operatorWrap` starts objects and arrays on their own line when their level breaks, like other operands. Ones expanded in the source and ones in hugging levels stay on the line of the operator.
+
+### Fixes
+
+- `operatorWrap` keeps `(` on the line of its operator when the parenthesized operand breaks for width, as the next run would: `a && (`. A `(` after a line comment stays on its own line.
+
 ## 0.6.3 (2026-12-10)
 
 ### Fixes
