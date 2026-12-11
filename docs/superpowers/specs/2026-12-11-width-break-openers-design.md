@@ -117,3 +117,22 @@ relative to the opener's line.
 The object and array part has not been spiked. The first step of the plan is
 to spike it and confirm that groups 1 and 3 reach 0 with no diffs in Paper.js
 and dito, before building it properly.
+
+## Outcome
+
+Building it changed three parts of the design:
+
+- Only `(` moves up. A broken object or array on the next run starts its own
+  line when its level breaks, so a joined `{` was unstable whenever the level
+  had more than two operands. Objects and arrays not expanded in the source
+  now start their own line like other operands, and `canHug` isn't needed.
+- Instead of returning joined text, the root doc is printed again with the
+  joined line breaks replaced by spaces. Text joins changed whitespace in
+  template literals, and the doc keeps its cursor and literal lines, so the
+  cursor and blank-line handling above isn't needed.
+- A join doesn't force a group to break: a `(` alone on its line means its
+  contents broke, and moving it up only leaves them less room.
+
+Fuzz at width 80: 88 → 23 unstable cases, all in levels that keep their
+operators around a broken operand (documented in the README). Width 1000
+stays at 0, and Paper.js and dito have no diffs.

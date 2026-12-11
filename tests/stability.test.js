@@ -7,8 +7,9 @@ import penere from '../src/index.js'
 // calls, arrays, objects and conditionals as operands, in the contexts
 // that `operatorWrap` treats differently. Penere has to print each one so that
 // formatting it again changes nothing, and without changing what it means.
-// Line breaks for width aren't covered: a parenthesized operand that only
-// breaks for width can take a second run to settle.
+// Line breaks for width aren't covered: a level that keeps its operators on
+// the lines around a broken operand can take a second run to settle when it
+// gets too long.
 
 const names = [
   'alpha',
