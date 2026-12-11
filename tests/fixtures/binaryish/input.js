@@ -712,3 +712,23 @@ const brokenOpener1 = firstOperandName && (thirdOperandName || fourthOperandName
 
 const brokenOpener2 = firstOperandName && (thirdOperandName ? fourthOperandName :
   fifthOperandName || sixthOperandName || seventhOperandName || eighth)
+
+const inlinedObject1 = firstOperandName || secondOperandName || { key: value, other: otherValue, third: 3 }
+
+const inlinedObject2 = firstOperandName || { key: value, other: otherValue, third: thirdValue, fourth: 4 }
+
+const inlinedArray = firstOperandName || [firstElement, secondElement, thirdElement, fourthElement]
+
+if (firstOperandName === secondOperandName === { key: value, other: otherValue, third: 3 }) {
+  run()
+}
+
+const writtenObject = firstOperandName && {
+  key: value
+}
+
+const brokenObject = firstOperandName || secondOperandName || { key: value, other: otherValue, third: thirdValue, fourth: fourthValue, fifth: 5 }
+
+if (firstOperandName === secondOperandName === { key: value, other: otherValue, third: thirdValue, fourth: fourthValue, fifth: 5 }) {
+  run()
+}

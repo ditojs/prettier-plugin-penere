@@ -13,6 +13,7 @@ import {
   hasKeptParentheses,
   isBrokenInSource,
   isEmptyOperand,
+  isExpandedInSource,
   planLevels
 } from './levels.js'
 import { isParenthesized } from './parentheses.js'
@@ -445,7 +446,10 @@ function printBinaryishExpressions(
         options
       )
         ? indent([line, rightContent, rightSuffix])
-        : [' ', rightContent, rightSuffix]
+        : [
+            printInlinedOperand(node.right, rightContent, level, options),
+            rightSuffix
+          ]
     ]
   } else {
     const isHackPipeline = (
@@ -596,6 +600,20 @@ function moveCommentsIntoParentheses(node, options) {
       }
     }
   }
+}
+
+// Objects and arrays that the source doesn't expand start their own line when
+// their level breaks, like other operands. Hugging levels keep them on the
+// line of the operator.
+function printInlinedOperand(node, content, level, options) {
+  return (
+    (node.type === 'ObjectExpression' || node.type === 'ArrayExpression') &&
+    !isEmptyOperand(node) &&
+    !level.isHugging &&
+    !isExpandedInSource(node, options)
+  )
+    ? [line, content]
+    : [' ', content]
 }
 
 // Whether the doc is a group that breaks between parentheses, as printed above.

@@ -276,7 +276,7 @@ export const hasKeptParentheses = node => (
 // them stays expanded, like a last argument that is hugged, and member chains
 // that break before a member. Other operands break inside if they do in the
 // source.
-function isExpandedInSource(node, options) {
+export function isExpandedInSource(node, options) {
   const text = options.originalText
   const isBrokenAfter = index =>
     util.hasNewlineInRange(
