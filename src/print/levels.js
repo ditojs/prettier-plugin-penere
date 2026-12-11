@@ -265,7 +265,7 @@ function getLeftOperandEnd(node, options) {
 
 // Operands whose parentheses Penere keeps: binaryish ones, and conditionals,
 // which need them.
-const hasKeptParentheses = node => (
+export const hasKeptParentheses = node => (
   isBinaryish(node) ||
   node.type === 'ConditionalExpression'
 )

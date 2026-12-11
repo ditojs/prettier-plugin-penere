@@ -706,3 +706,9 @@ const brokenArgument2 = call((
 
 const joinedTernary = (condition ? isReady
   : other) + alphabetical * betamaxwell * gammaray * deltaforce * epsilon + zeta
+
+const brokenOpener1 = firstOperandName && (thirdOperandName || fourthOperandName ||
+  fifthOperandName || sixthOperandName)
+
+const brokenOpener2 = firstOperandName && (thirdOperandName ? fourthOperandName :
+  fifthOperandName || sixthOperandName || seventhOperandName || eighth)

@@ -27,6 +27,7 @@ import {
   printConditionStatement
 } from './print/condition.js'
 import { isInterface, printInterface } from './print/interface.js'
+import { printRoot } from './layout.js'
 import { printMappedType } from './print/mapped-type.js'
 import { printObjectPattern } from './print/object.js'
 import {
@@ -100,6 +101,11 @@ const printers = {
 }
 
 function print(path, options, print, args) {
+  const doc = printNode(path, options, print, args)
+  return path.parent ? doc : printRoot(doc, options)
+}
+
+function printNode(path, options, print, args) {
   const { node } = path
   const isFunction = isFunctionLike(node)
   const isCall = isCallLikeExpression(node)

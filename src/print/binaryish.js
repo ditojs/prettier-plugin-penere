@@ -10,11 +10,13 @@ import { isLiteral } from '../utils.js'
 import { shouldFlatten as shouldFlattenOperators } from '../precedence.js'
 import {
   getLevel,
+  hasKeptParentheses,
   isBrokenInSource,
   isEmptyOperand,
   planLevels
 } from './levels.js'
 import { isParenthesized } from './parentheses.js'
+import { markParenthesis } from '../layout.js'
 
 const {
   align,
@@ -485,13 +487,27 @@ function printBinaryishExpressions(
       // PENERE: Keep the opening parenthesis of broken operands, and empty
       // operands on the line of the operator: `a && (`, `a ?? ''`.
       right = [operator, ' ', rightContent, rightSuffix]
-    } else {
+    } else if (lineBeforeOperator || level.isHugging) {
       // PENERE: The operators of a hugging level stay on their line: `) / h`.
       right = [
         lineBeforeOperator ? line : '',
         operator,
-        lineBeforeOperator || level.isHugging ? ' ' : line,
+        ' ',
         rightContent,
+        rightSuffix
+      ]
+    } else {
+      // PENERE: Move `(` up onto the line of the operator once it breaks for
+      // width, as the next run would, see `printRoot()`:
+      right = [
+        operator,
+        (
+          hasKeptParentheses(node.right) &&
+          Array.isArray(rightContent) &&
+          rightContent[0] === '('
+        )
+          ? markParenthesis(rightContent, options)
+          : [line, rightContent],
         rightSuffix
       ]
     }
