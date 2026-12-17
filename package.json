@@ -10,7 +10,10 @@
   ],
   "license": "MIT",
   "author": "Jürg Lehni <juerg@scratchdisk.com>",
-  "repository": "ditojs/prettier-plugin-penere",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ditojs/prettier-plugin-penere.git"
+  },
   "type": "module",
   "exports": "./src/index.js",
   "files": [
