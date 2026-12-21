@@ -22,7 +22,8 @@ operands are the right ones of these nodes and the left one of the last.
     startingParentheses,      // See `getStartingParentheses()`.
     // The decision, see `decideLevel()`:
     isBroken,                 // Every operand prints on its own line.
-    isHugging                 // It stays on the lines around operands that break.
+    isHugging,                // It stays on the lines around operands that break.
+    canHugBrokenLevels        // It can hug a level that breaks in parentheses.
   }
 
 Every binaryish node maps to the level it is part of.
@@ -47,18 +48,21 @@ export function planLevels(path, options) {
   const { node } = path
   const level = collectLevel(node, options)
   const isCondition = isConditionTest(path, options)
+  // Expressions that Penere wraps when they break only hug a level breaking in
+  // parentheses if they start with it, and nothing in conditions, whose `(`
+  // stays:
+  const canHugBrokenLevels = (
+    !isWrappedWhenBroken(path, options) ||
+    !isCondition && !!level.startingParentheses
+  )
   return decideLevel(level, node, options, {
     // The line break after `(` decides in conditions, see `conditionWrap`:
     hasOpeningParenthesis: isCondition,
-    // Expressions that Penere wraps when they break only hug a starting
-    // operand or ones that aren't levels, and nothing in conditions, whose `(`
-    // stays:
-    canHug: !(
-      isWrappedWhenBroken(path, options) && (
-        isCondition ||
-        !level.startingParentheses && level.hasLevelBreakingInside
-      )
-    )
+    canHug: (
+      canHugBrokenLevels ||
+      !isCondition && !level.hasLevelBreakingInside
+    ),
+    canHugBrokenLevels
   })
 }
 
@@ -172,12 +176,18 @@ function collectLevel(top, options) {
 // decides, broken if the source breaks after it or a nested level without
 // parentheses breaks, otherwise if the source breaks the level. An unbroken
 // level hugs operands that break inside where it can, and breaks where not.
-function decideLevel(level, top, options, { hasOpeningParenthesis, canHug }) {
+function decideLevel(
+  level,
+  top,
+  options,
+  { hasOpeningParenthesis, canHug, canHugBrokenLevels = canHug }
+) {
   const isBroken = hasOpeningParenthesis
     ? hasBreakAfterParenthesis(top, options) || level.hasNestedLevelBroken
     : level.isBrokenInSource
   level.isBroken = isBroken || (!canHug && level.hasOperandBreakingInside)
   level.isHugging = !level.isBroken && level.hasOperandBreakingInside
+  level.canHugBrokenLevels = canHugBrokenLevels
   return level
 }
 

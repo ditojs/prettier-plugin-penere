@@ -27,7 +27,7 @@ import {
   printConditionStatement
 } from './print/condition.js'
 import { isInterface, printInterface } from './print/interface.js'
-import { printRoot } from './layout.js'
+import { printOpaque, printRoot } from './layout.js'
 import { printMappedType } from './print/mapped-type.js'
 import { printObjectPattern } from './print/object.js'
 import {
@@ -35,12 +35,11 @@ import {
   printModuleDeclaration,
   printTypeParameters
 } from './print/openers.js'
-import { printBinaryishExpression } from './print/binaryish.js'
+import { printBinaryish } from './print/binaryish.js'
 import {
   isWrapped,
   printBinaryishParentheses,
-  shouldParenthesize,
-  wrap
+  shouldParenthesize
 } from './print/parentheses.js'
 import {
   isTemplateLiteral,
@@ -100,8 +99,15 @@ const printers = {
   UnionTypeAnnotation: printUnionType
 }
 
+const isBinaryish = node => (
+  node?.type === 'BinaryExpression' ||
+  node?.type === 'LogicalExpression'
+)
+
 function print(path, options, print, args) {
-  const doc = printNode(path, options, print, args)
+  const doc = isBinaryish(path.node)
+    ? printNode(path, options, print, args)
+    : printOpaque(() => printNode(path, options, print, args))
   return path.parent ? doc : printRoot(doc, options)
 }
 
@@ -177,10 +183,7 @@ function printNode(path, options, print, args) {
             : isCondition
               ? printConditionStatement(doc, path, options, nodeDocs)
               : printAssignment(doc, path, options, nodeDocs)
-  } else if (
-    (node.type === 'BinaryExpression' || node.type === 'LogicalExpression') &&
-    isPreserved(options, 'operatorWrap')
-  ) {
+  } else if (isBinaryish(node) && isPreserved(options, 'operatorWrap')) {
     // Stock Prettier is only asked whether it wraps the expression in
     // parentheses, the expression itself is printed by Penere. Children aren't
     // needed for that, and printing them here would print their comments.
@@ -189,8 +192,9 @@ function printNode(path, options, print, args) {
       options,
       isWrapped(estreePrinter.print(path, options, () => '', args))
     )
-    doc = printBinaryishExpression(path, options, print, hasParentheses)
-    return hasParentheses ? wrap(doc) : doc
+    doc = printBinaryish(path, options, print, hasParentheses)
+    // Around the label of a hugging level, not inside, see `printHugging()`:
+    return hasParentheses ? ['(', doc, ')'] : doc
   } else {
     doc = estreePrinter.print(path, options, print, args)
   }

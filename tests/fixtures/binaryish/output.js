@@ -824,3 +824,36 @@ const chainedTernary = (x) => (
   (firstOperandName === secondOperandName) ===
   (third ? fourth : fifth ? sixthOperand / seventh : eighth)
 );
+
+const overflowingNested = [
+  firstOperandName &&
+  secondOperandName &&
+  thirdOperandName / fourthOperandName +
+  fifthOperandName + (
+    sixth
+      ? seventh
+      : eighth
+  ),
+];
+
+function overflowingParentheses() {
+  return (
+    [first - second] * [
+      third,
+    ] +
+    (fourthOperandName && fifthOperandName && sixthOperandName) +
+    seventhOperand
+  );
+}
+
+const overflowingInParentheses = (x) => (
+  first /
+  (second / (
+    third -
+    fourth -
+    fifth
+  ) / sixthOperand / seventhOperand / eighth / {
+    key: value,
+  }) /
+  ninth
+);

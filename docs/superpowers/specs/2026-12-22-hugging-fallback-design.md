@@ -57,16 +57,16 @@ of 20 unstable cases are hugging levels, the other 2 call arguments. One of the
 
 ## Design
 
-- **Both forms**, in `binaryish.js`: `printBinaryishExpression()` plans the
-  level and hands the printing to a function of its own. A hugging level is
+- **Both forms**, in `binaryish.js`: `printBinaryish()` plans the level and
+  hands the printing to `printBinaryishExpression()`. A hugging level is
   printed twice through `printHugging()` in `layout.js`, once as planned and
   once with `{ ...level, isBroken: true, isHugging: false }`. It returns
-  `label({ hugging: marker, broken }, hugging)`. Each pass starts from the
+  `label({ huggingMarker, broken }, hugging)`. Each pass starts from the
   node's comments as they were, as printing removes leading comments that it
   moves into parentheses.
 - **Marked lines**, in `binaryish.js`: the lines of a level that isn't broken,
   which only break for width, get the markers of the hugging levels around
-  them, as private use characters after the line, which only show at the start
+  them, as characters after the line, which only show at the start
   of a line when it breaks. These are the line before an
   operand, the line before an object or array, and the line after `(` of a
   level in parentheses. Lines of levels that are broken are planned and get
@@ -82,12 +82,16 @@ of 20 unstable cases are hugging levels, the other 2 call arguments. One of the
 - **Fallback**, in `printRoot()`: lay out the doc, collect the hugging markers
   at the start of lines, and replace those labels by their broken form. Repeat
   until no line starts with one, as a broken level can make the level around it
-  overflow. Then move `(` up as today, and remove all markers.
-- **Parentheses:** `wrap()` and `isWrapped()` in `parentheses.js` don't reach
-  into hugging labels, so that `(` and `)` stay outside both forms, and
-  `isBreakingParenthesizedGroup()` looks through them.
-- **Marker characters:** U+E000 to U+EFFF for `(`, U+F000 to U+F8FF for
-  hugging levels. A source with any of them skips both.
+  overflow. A level counts once: the nodes inside it keep its marker after it
+  broke, and the broken form of a level replaces the hugging forms in it that
+  broke already. Then move `(` up as today, and remove all markers.
+- **Parentheses:** `print()` puts `(` and `)` around the label of a hugging
+  level, as `wrap()` would put them inside its hugging form only, and
+  `isBreakingParenthesizedGroup()` looks through the label.
+- **Marker characters:** private use characters for `(`, as today, which take
+  its place, and three of the C1 control characters U+0080 to U+009F for each
+  hugging level, which take no width in Prettier's layout and so change no
+  line. A source with any of them skips both.
 
 ## Parentheses around a single pair
 

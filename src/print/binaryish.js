@@ -17,7 +17,12 @@ import {
   planLevels
 } from './levels.js'
 import { isParenthesized } from './parentheses.js'
-import { markParenthesis } from '../layout.js'
+import {
+  markLine,
+  markParenthesis,
+  printHugging,
+  printInParentheses
+} from '../layout.js'
 
 const {
   align,
@@ -117,8 +122,63 @@ let uid = 0
 - `NGPipeExpression`(Angular)
 
 `hasParentheses` tells whether the expression is wrapped in parentheses.
+
+PENERE: Plans the level of the expression, see `levels.js`, and prints it. A
+hugging level is printed broken as well, for when it overflows, see
+`printHugging()`.
 */
-export function printBinaryishExpression(path, options, print, hasParentheses) {
+export function printBinaryish(path, options, print, hasParentheses) {
+  const { node, parent } = path
+  moveCommentsIntoParentheses(node, options)
+  const level = isBinaryish(parent)
+    ? getLevel(node)
+    : planLevels(path, options)
+  const { comments } = node
+  const printLevel = () =>
+    level.isHugging
+      ? printHugging(
+          isBroken => {
+            if (!isBroken) {
+              return printBinaryishExpression(
+                path,
+                options,
+                print,
+                hasParentheses,
+                level
+              )
+            }
+            // Printing removes the comments that it moves into parentheses,
+            // and Prettier prints the ones left around the doc: print the
+            // broken form from the comments as they were, and leave them as
+            // the hugging form did.
+            const printedComments = node.comments
+            node.comments = comments
+            const printed = printBinaryishExpression(
+              path,
+              options,
+              print,
+              hasParentheses,
+              { ...level, isBroken, isHugging: false }
+            )
+            node.comments = printedComments
+            return printed
+          },
+          level,
+          options
+        )
+      : printBinaryishExpression(path, options, print, hasParentheses, level)
+  return isBinaryish(parent) && hasParentheses
+    ? printInParentheses(printLevel)
+    : printLevel()
+}
+
+function printBinaryishExpression(
+  path,
+  options,
+  print,
+  hasParentheses,
+  level
+) {
   const { node, parent, grandparent, key } = path
   const isInsideParenthesis = (
     key !== 'body' && (
@@ -139,12 +199,6 @@ export function printBinaryishExpression(path, options, print, hasParentheses) {
     path.root.extra?.__isUsingHackPipeline
   )
 
-  moveCommentsIntoParentheses(node, options)
-
-  // PENERE: How each level prints is decided before printing, see `levels.js`.
-  const level = isBinaryish(parent)
-    ? getLevel(node)
-    : planLevels(path, options)
   // PENERE: A level in parentheses breaks with them, as the next run breaks it
   // for a line break after `(`.
   const parts = printBinaryishExpressions(
@@ -205,7 +259,10 @@ export function printBinaryishExpression(path, options, print, hasParentheses) {
       // PENERE: Hug a level that stays around its broken operands: `(a && (`.
       return group([comments, ...parts])
     }
-    const indented = [indent([softline, comments, ...parts]), softline]
+    const indented = [
+      indent([printLevelLine(level, softline), comments, ...parts]),
+      softline
+    ]
     return group(
       addParentheses ? [ifBreak('('), ...indented, ifBreak(')')] : indented
     )
@@ -513,7 +570,7 @@ function printBinaryishExpressions(
           rightContent[0] === '('
         )
           ? markParenthesis(rightContent, options)
-          : [line, rightContent],
+          : [printLevelLine(level, line), rightContent],
         rightSuffix
       ]
     }
@@ -614,9 +671,14 @@ function printInlinedOperand(node, content, level, options) {
     !level.isHugging &&
     !isExpandedInSource(node, options)
   )
-    ? [line, content]
+    ? [printLevelLine(level, line), content]
     : [' ', content]
 }
+
+// The lines of a level that isn't broken only break for width, which the
+// hugging levels around it may not take, see `markLine()`.
+const printLevelLine = (level, lineDoc) =>
+  level.isBroken ? lineDoc : markLine(lineDoc)
 
 // Whether the doc is a group that breaks between parentheses, as printed above.
 // This asks the doc and not the plan, as the parentheses also break for what
@@ -630,7 +692,9 @@ function isBreakingParenthesizedGroup(printedDoc) {
     printedDoc[0] === '(' &&
     printedDoc[2] === ')'
   )
-  const groupDoc = parenthesized ? printedDoc[1] : printedDoc
+  const content = parenthesized ? printedDoc[1] : printedDoc
+  // Look through the label of a hugging level, see `printHugging()`:
+  const groupDoc = content?.label?.huggingMarker ? content.contents : content
   const contents = groupDoc?.type === 'group' ? groupDoc.contents : null
   const [first] = Array.isArray(contents) ? contents : []
   return (
