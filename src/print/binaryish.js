@@ -145,12 +145,14 @@ export function printBinaryishExpression(path, options, print, hasParentheses) {
   const level = isBinaryish(parent)
     ? getLevel(node)
     : planLevels(path, options)
+  // PENERE: A level in parentheses breaks with them, as the next run breaks it
+  // for a line break after `(`.
   const parts = printBinaryishExpressions(
     path,
     options,
     print,
     /* isNested */ false,
-    isInsideParenthesis,
+    isInsideParenthesis || (isBinaryish(parent) && hasParentheses),
     level
   )
   const { isHugging } = level

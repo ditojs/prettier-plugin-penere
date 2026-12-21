@@ -732,3 +732,9 @@ const brokenObject = firstOperandName || secondOperandName || { key: value, othe
 if (firstOperandName === secondOperandName === { key: value, other: otherValue, third: thirdValue, fourth: fourthValue, fifth: 5 }) {
   run()
 }
+
+const brokenPair = [
+  firstOperandName || secondOperandName || (thirdOperandName - fourthOperandName) || call(
+    fifth
+  )
+]

@@ -810,3 +810,12 @@ if (
 ) {
   run();
 }
+
+const brokenPair = [
+  firstOperandName || secondOperandName || (
+    thirdOperandName -
+    fourthOperandName
+  ) || call(
+    fifth,
+  ),
+];
