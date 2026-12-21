@@ -285,6 +285,14 @@ export function isExpandedInSource(node, options) {
       util.getNextNonSpaceNonCommentCharacterIndex(text, index + 1)
     )
   const isExpanded = node => !!node && isExpandedInSource(node, options)
+  // Only the outermost conditional of a chain breaks, see `printTernary()`, so
+  // the ones it continues with only count by their parts:
+  const isChainExpanded = node =>
+    [node.test, node.consequent, node.alternate].some(child =>
+      child !== node.test && child.type === 'ConditionalExpression'
+        ? isChainExpanded(child)
+        : isExpanded(child)
+    )
   switch (node.type) {
     case 'ObjectExpression':
     case 'ArrayExpression':
@@ -306,10 +314,7 @@ export function isExpandedInSource(node, options) {
         node.arguments.some(isExpanded)
       )
     case 'ConditionalExpression':
-      return (
-        isTernaryBroken(node, options) ||
-        [node.test, node.consequent, node.alternate].some(isExpanded)
-      )
+      return isTernaryBroken(node, options) || isChainExpanded(node)
     case 'MemberExpression':
     case 'OptionalMemberExpression':
       return (

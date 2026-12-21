@@ -738,3 +738,7 @@ const brokenPair = [
     fifth
   )
 ]
+
+const chainedTernary = x => firstOperandName === secondOperandName === (third ? fourth
+  : fifth
+    ? sixthOperand / seventh : eighth)
