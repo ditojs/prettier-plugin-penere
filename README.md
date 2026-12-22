@@ -382,8 +382,8 @@ that doesn't break stays on one line if it fits.
   parentheses of its first operand isn't: `x = (` … `) / h`.
 - A level that doesn't break keeps its operators on the lines around operands
   that break inside, as in `a && (`, `a || {` and `) / h`, however long these
-  lines get. If one gets too long, a level nested in it breaks instead, and the
-  next run breaks the level around it as well.
+  lines get. If one gets too long, a level nested in it breaks instead, and so
+  does the level around it.
 - Parentheses break after `(` only when the level inside them breaks, and hug
   it otherwise. For the ones you write, the line break after `(` decides, like
   the `{` of objects: to bring the level back onto one line, remove that one.

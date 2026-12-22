@@ -2,6 +2,18 @@
 
 The changes of each release of Penere.
 
+## 0.8.0 (2026-12-22)
+
+### Behaviour changes
+
+- `operatorWrap` breaks a level that keeps its operators on the lines around a broken operand once a line in that operand breaks for width, as the next run would.
+- `argumentWrap` and `parameterWrap` put every argument or parameter on its own line once the first one doesn't share its line with the next one, e.g. because it breaks, as the next run would.
+
+### Fixes
+
+- `operatorWrap` breaks a level in parentheses together with them, so that `(` no longer breaks while the level inside stays on one line.
+- `operatorWrap` counts the conditionals that a chain of conditionals continues with only by their parts, as only the outermost one breaks, so formatting twice no longer joins the level around the chain.
+
 ## 0.7.0 (2026-12-11)
 
 ### Behaviour changes
