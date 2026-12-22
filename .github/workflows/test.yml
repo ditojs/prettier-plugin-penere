@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Notice new versions of Prettier that Penere doesn't support yet:
+  schedule:
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -14,7 +17,7 @@ jobs:
     strategy:
       matrix:
         node-version: [20, 22, 24]
-        prettier-version: ['3.9', '3.10']
+        prettier-version: ['3.9', latest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
