@@ -56,3 +56,12 @@ intersect(
 
   vx, vy
 )
+
+intersect(
+  {
+    x: px,
+    y: py
+  }, vx, vy)
+
+intersect(
+  firstPointCoordinate + secondPointCoordinate + thirdPointCoordinate + offset, vx, vy)

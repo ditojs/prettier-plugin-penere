@@ -4,12 +4,12 @@ import {
   isDocType,
   isObjectType,
   isPreserved,
-  printRowSeparator,
+  printRows,
   replaceDocs,
   shouldPrintTrailingComma
 } from '../utils.js'
 
-const { breakParent, fill, group, ifBreak, indent, softline } = doc.builders
+const { breakParent, group, ifBreak, indent, softline } = doc.builders
 
 // Mirrors `getFunctionParameters()` in prettier/src/language-js/utilities.
 export function getFunctionParameters(node) {
@@ -138,10 +138,11 @@ export function printFunction(functionDoc, path, options, parameterDocs) {
           '(',
           indent([
             softline,
-            fill(
-              printParameters(parameterDocs, node, index =>
-                printRowSeparator(parameters, index, options)
-              )
+            printRows(
+              parameters,
+              printSeparator =>
+                printParameters(parameterDocs, node, printSeparator),
+              options
             )
           ]),
           (

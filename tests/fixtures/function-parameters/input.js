@@ -126,3 +126,10 @@ function intersect(
   p2x, p2y, v2x, v2y,
   asVector, isInfinite) {
 }
+
+function intersect(
+  {
+    x,
+    y
+  }, vx, vy) {
+}

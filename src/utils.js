@@ -1,6 +1,7 @@
 import { doc, util } from 'prettier'
+import { printBreakable } from './layout.js'
 
-const { hardline, line } = doc.builders
+const { fill, hardline, line } = doc.builders
 
 // Whether a `*Wrap` option is set to preserve the line breaks of the source,
 // falling back to the `wrap` option.
@@ -79,10 +80,12 @@ export const shouldPrintTrailingComma = (options, level = 'es5') => (
   (options.trailingComma === 'all' && (level === 'all' || level === 'es5'))
 )
 
-// Prints the separator after `nodes[index]` that keeps the rows of a broken list
-// as written: if the first row has only one node, every node goes on its own
-// line.
-export function printRowSeparator(nodes, index, options) {
+// Prints a broken list in a fill that keeps its rows as written, with the items
+// that `printItems(printSeparator)` returns: if the first row has only one node,
+// every node goes on its own line. That's also how the next run reads a fill
+// that breaks after the first node, as it does when the node doesn't fit next
+// to the second one, see `printBreakable()`.
+export function printRows(nodes, printItems, options) {
   const { originalText: text, locStart, locEnd } = options
   const hasNewlineAfter = index =>
     util.hasNewlineInRange(
@@ -90,11 +93,23 @@ export function printRowSeparator(nodes, index, options) {
       locEnd(nodes[index]),
       locStart(nodes[index + 1])
     )
-  return util.isNextLineEmpty(text, locEnd(nodes[index]))
-    ? [hardline, hardline]
-    : hasNewlineAfter(0) || hasNewlineAfter(index)
-      ? hardline
-      : line
+  const printSeparator = (index, isBroken, marker = '') =>
+    util.isNextLineEmpty(text, locEnd(nodes[index]))
+      ? [hardline, hardline]
+      : isBroken || hasNewlineAfter(index)
+        ? hardline
+        : index === 0
+          ? [line, marker]
+          : line
+  const printFill = (isBroken, marker) =>
+    fill(printItems(index => printSeparator(index, isBroken, marker)))
+  return nodes.length > 1 && !hasNewlineAfter(0)
+    ? printBreakable(
+        marker => printFill(false, marker),
+        () => printFill(true),
+        options
+      )
+    : printFill(true)
 }
 
 const childKeys = ['contents', 'parts', 'breakContents', 'flatContents']

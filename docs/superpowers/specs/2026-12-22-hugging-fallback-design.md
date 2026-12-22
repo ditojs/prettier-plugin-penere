@@ -58,12 +58,12 @@ of 20 unstable cases are hugging levels, the other 2 call arguments. One of the
 ## Design
 
 - **Both forms**, in `binaryish.js`: `printBinaryish()` plans the level and
-  hands the printing to `printBinaryishExpression()`. A hugging level is
-  printed twice through `printHugging()` in `layout.js`, once as planned and
-  once with `{ ...level, isBroken: true, isHugging: false }`. It returns
-  `label({ huggingMarker, broken }, hugging)`. Each pass starts from the
-  node's comments as they were, as printing removes leading comments that it
-  moves into parentheses.
+  hands the printing to `printBinaryishExpression()`. A hugging level is printed
+  twice through `printHugging()` in `layout.js`, once as planned and once with
+  `{ ...level, isBroken: true, isHugging: false }`. Both go
+  through `printBreakable()`, which returns `label({ breakMarker, broken }, hugging)`.
+  Each pass starts from the node's comments as they were, as printing removes
+  leading comments that it moves into parentheses.
 - **Marked lines**, in `binaryish.js`: the lines of a level that isn't broken,
   which only break for width, get the markers of the hugging levels around
   them, as characters after the line, which only show at the start

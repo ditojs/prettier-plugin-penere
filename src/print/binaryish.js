@@ -694,7 +694,7 @@ function isBreakingParenthesizedGroup(printedDoc) {
   )
   const content = parenthesized ? printedDoc[1] : printedDoc
   // Look through the label of a hugging level, see `printHugging()`:
-  const groupDoc = content?.label?.huggingMarker ? content.contents : content
+  const groupDoc = content?.label?.breakMarker ? content.contents : content
   const contents = groupDoc?.type === 'group' ? groupDoc.contents : null
   const [first] = Array.isArray(contents) ? contents : []
   return (

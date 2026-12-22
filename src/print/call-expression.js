@@ -2,13 +2,12 @@ import { doc, util } from 'prettier'
 import {
   isDocType,
   isPreserved,
-  printRowSeparator,
+  printRows,
   replaceDocs,
   shouldPrintTrailingComma
 } from '../utils.js'
 
-const { fill, group, hardline, ifBreak, indent, join, label, line } =
-  doc.builders
+const { group, hardline, ifBreak, indent, join, label, line } = doc.builders
 
 export const isCallLikeExpression = node =>
   [
@@ -144,10 +143,15 @@ export function hasArgumentsBroken(call, options) {
 // arguments as written.
 function printAllArgumentsBrokenOut({ call, docs }, path, options) {
   const args = call.arguments
-  const printedArguments = docs.flatMap((argumentDoc, index) =>
-    index === args.length - 1
-      ? [argumentDoc]
-      : [[argumentDoc, ','], printRowSeparator(args, index, options)]
+  const printedArguments = printRows(
+    args,
+    printSeparator =>
+      docs.flatMap((argumentDoc, index) =>
+        index === args.length - 1
+          ? [argumentDoc]
+          : [[argumentDoc, ','], printSeparator(index)]
+      ),
+    options
   )
   const trailingComma =
     (
@@ -158,7 +162,7 @@ function printAllArgumentsBrokenOut({ call, docs }, path, options) {
       ? ifBreak(',')
       : ''
   return group(
-    ['(', indent([line, fill(printedArguments)]), trailingComma, line, ')'],
+    ['(', indent([line, printedArguments]), trailingComma, line, ')'],
     { shouldBreak: true }
   )
 }
