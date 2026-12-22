@@ -2,12 +2,13 @@
 
 The changes of each release of Penere.
 
-## Unreleased
+## 0.9.0 (2026-12-22)
 
 ### Behaviour changes
 
 - Penere supports Prettier 3.10, next to 3.9.
 - `operatorWrap` wraps broken expressions after `yield` in parentheses, like after `return`, and like Prettier 3.10 does.
+- `a < b > c` prints as `(a < b) > c`, like Prettier 3.10 does.
 
 ### Fixes
 
