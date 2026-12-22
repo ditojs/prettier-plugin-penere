@@ -63,6 +63,8 @@ export function shouldFlatten(
       !flattenMixedMultiplication &&
       isMixedMultiplication(parentOperator, operator)
     ) ||
+    // `x < y > (z)` --> `(x < y) > z`, as TypeScript reads `x<y>(z)` as a call
+    (operator === '<' && parentOperator === '>') ||
     // `x << y << z` --> `(x << y) << z`
     (bitshiftOperators.has(parentOperator) && bitshiftOperators.has(operator))
   )

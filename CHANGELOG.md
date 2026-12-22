@@ -2,6 +2,17 @@
 
 The changes of each release of Penere.
 
+## Unreleased
+
+### Behaviour changes
+
+- Penere supports Prettier 3.10, next to 3.9.
+- `operatorWrap` wraps broken expressions after `yield` in parentheses, like after `return`, and like Prettier 3.10 does.
+
+### Fixes
+
+- `(a < b) > (c)` keeps its parentheses, which TypeScript reads as the call `a<b>(c)` without them.
+
 ## 0.8.0 (2026-12-22)
 
 ### Behaviour changes

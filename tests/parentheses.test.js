@@ -27,7 +27,23 @@ const cases = [
   ['(a * b) + c', '(a * b) + c;', '(a * b) + c;', 'a * b + c;'],
   ['a * (b + c)', 'a * (b + c);', 'a * (b + c);', 'a * (b + c);'],
   ['a * b % c', '(a * b) % c;', '(a * b) % c;', '(a * b) % c;'],
-  ['a | b & c', 'a | (b & c);', 'a | (b & c);', 'a | (b & c);']
+  ['a | b & c', 'a | (b & c);', 'a | (b & c);', 'a | (b & c);'],
+  // Without parentheses, TypeScript reads `a<b>(c)` as a call:
+  ['(a < b) > (c)', '(a < b) > c;', '(a < b) > c;', '(a < b) > c;'],
+  ['a < b > c', '(a < b) > c;', '(a < b) > c;', '(a < b) > c;'],
+  ['a > b < c', 'a > b < c;', 'a > b < c;', 'a > b < c;'],
+  [
+    'a |> b(%) |> c(%)',
+    'a |> b(%) |> c(%);',
+    'a |> b(%) |> c(%);',
+    'a |> b(%) |> c(%);'
+  ],
+  [
+    'a |> b(%)\n|> c(%) |> d(%)',
+    'a\n|> b(%)\n|> c(%)\n|> d(%);',
+    'a\n|> b(%)\n|> c(%)\n|> d(%);',
+    'a\n|> b(%)\n|> c(%)\n|> d(%);'
+  ]
 ]
 
 describe('parentheses', () => {

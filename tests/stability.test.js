@@ -25,6 +25,7 @@ const names = [
 const operators = ['&&', '||', '+', '*', '/', '-', '===', '??']
 const contexts = [
   expression => `function f() {\n  return ${expression}\n}\n`,
+  expression => `function* f() {\n  yield ${expression}\n}\n`,
   expression => `const value = ${expression}\n`,
   expression => `const list = [\n  first,\n  ${expression},\n  last\n]\n`,
   expression => `call(first, ${expression})\n`,

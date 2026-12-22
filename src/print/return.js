@@ -1,5 +1,8 @@
+import { doc } from 'prettier'
 import { isDocType, isPreserved } from '../utils.js'
 import { getStartingParentheses } from './levels.js'
+
+const { group, ifBreak, indent, softline } = doc.builders
 
 const isBinaryish = node => (
   node?.type === 'BinaryExpression' ||
@@ -7,8 +10,8 @@ const isBinaryish = node => (
 )
 
 /*
-Adjusts the doc stock Prettier prints for the argument of `return` and `throw`
-statements in `printReturnOrThrowArgument()`, which wraps binaryish arguments as
+Adjusts the doc stock Prettier prints for the argument of `return`, `throw` and
+`yield`, which wraps binaryish arguments as
 
   group([ifBreak("("), indent([softline, argument]), softline, ifBreak(")")])
 
@@ -22,28 +25,34 @@ leaving out the parentheses if the argument starts with parentheses of its own:
 
 A leading comment stays inside the parentheses only if Penere adds them, so the
 ones written in the source keep the wrapping that stops it from ending the
-statement.
+statement. Prettier 3.9 doesn't wrap the argument of `yield`, so Penere does.
 */
-export function printReturnStatement(returnDoc, path, options) {
+export function printReturnLike(returnDoc, path, options) {
   const { argument } = path.node
-  // Stock Prettier prints `[keyword, [" ", wrapped], semicolon]`:
-  const [keyword, [space, wrapped] = [], ...rest] = Array.isArray(returnDoc)
-    ? returnDoc
-    : []
-  const [open, indented] = isDocType(wrapped, 'group')
-    ? [wrapped.contents].flat()
-    : Array.isArray(wrapped)
-      ? wrapped
-      : []
-  const parentheses = (
-    isPreserved(options, 'operatorWrap') &&
-    isBinaryish(argument) &&
-    getStartingParentheses(argument)
+  if (!isBinaryish(argument) || !isPreserved(options, 'operatorWrap')) {
+    return returnDoc
+  }
+  const parentheses = getStartingParentheses(argument)
+  const printArgument = argumentDoc => {
+    const [open, indented] = [argumentDoc.contents ?? argumentDoc].flat()
+    const isWrapped = (
+      open === '(' ||
+      isDocType(open, 'if-break') && open.breakContents === '('
+    )
+    const shouldWrap = open === '(' ? parentheses !== 'added' : !parentheses
+    return shouldWrap === isWrapped
+      ? argumentDoc
+      : shouldWrap
+        ? group([
+            ifBreak('('),
+            indent([softline, argumentDoc]),
+            softline,
+            ifBreak(')')
+          ])
+        : indented.contents.at(-1)
+  }
+  // The argument is the only array: `[keyword, [" ", argument], semicolon]`.
+  return returnDoc.map(part =>
+    Array.isArray(part) ? [part[0], printArgument(part[1])] : part
   )
-  const shouldUnwrap = isDocType(open, 'if-break')
-    ? open.breakContents === '(' && !!parentheses
-    : open === '(' && parentheses === 'added'
-  return shouldUnwrap
-    ? [keyword, [space, indented.contents.at(-1)], ...rest]
-    : returnDoc
 }

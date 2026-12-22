@@ -51,6 +51,10 @@ function getStockParentheses(node, parent, key) {
   ) {
     return 'required'
   }
+  // `(a < b) > (c)`, which TypeScript reads as `a<b>(c)` without them:
+  if (operator === '<' && parentOperator === '>') {
+    return 'required'
+  }
   if (
     parentPrecedence === precedence &&
     !shouldFlatten(parentOperator, operator)
@@ -125,8 +129,12 @@ conditional, is wrapped in parentheses, given whether stock Prettier wraps it:
 export function shouldParenthesize(path, options, isStockWrapped) {
   const { node, parent, key } = path
   const stock = getParentheses(node, parent, key)
-  if (stock === undefined || !!stock !== isStockWrapped) {
-    // Not a case we handle, or not what we expect: leave it to stock Prettier.
+  if (
+    stock === undefined ||
+    (stock !== 'required' && !!stock !== isStockWrapped)
+  ) {
+    // Not a case we handle, or not what we expect: leave it to stock Prettier,
+    // apart from required ones, which 3.9 doesn't add to `(a < b) > c`.
     return isStockWrapped
   }
   return shouldKeepParentheses(stock, node, options)

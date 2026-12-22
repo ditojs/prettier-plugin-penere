@@ -45,7 +45,7 @@ import {
   isTemplateLiteral,
   printTemplateLiteral
 } from './print/template-literal.js'
-import { printReturnStatement } from './print/return.js'
+import { printReturnLike } from './print/return.js'
 import { printTernary } from './print/ternary.js'
 import { printUnionType } from './print/union-type.js'
 import { isPreserved } from './utils.js'
@@ -81,8 +81,9 @@ const printers = {
   BinaryExpression: printBinaryishParentheses,
   LogicalExpression: printBinaryishParentheses,
   ConditionalExpression: printTernary,
-  ReturnStatement: printReturnStatement,
-  ThrowStatement: printReturnStatement,
+  ReturnStatement: printReturnLike,
+  ThrowStatement: printReturnLike,
+  YieldExpression: printReturnLike,
   TSConditionalType: printTernary,
   ConditionalTypeAnnotation: printTernary,
   TSTupleType: printArray,

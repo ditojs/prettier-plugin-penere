@@ -857,3 +857,33 @@ const overflowingInParentheses = (x) => (
   }) /
   ninth
 );
+
+function* yielded() {
+  yield firstOperandName && secondOperandName;
+  yield (
+    firstOperandName &&
+    secondOperandName
+  );
+  yield* (
+    firstOperandName ||
+    secondOperandName ||
+    thirdOperandName ||
+    fourthOperandName
+  );
+  const result = yield (
+    firstOperandName +
+    secondOperandName
+  ) / thirdOperandName;
+  yield (
+    firstOperandName && {
+      key: value,
+    }
+  );
+}
+
+const compared = (firstOperandName < secondOperandName) > thirdOperandName;
+
+const comparedBroken = (
+  (firstOperandName < secondOperandName) >
+  thirdOperandName
+);

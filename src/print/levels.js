@@ -203,11 +203,13 @@ const isConditionTest = (path, options) => (
 )
 
 // Whether Penere wraps the expression in parentheses when it breaks: after
-// `=`, `return`, `throw` and `=>`, and in the `(` of conditions.
+// `=`, `return`, `throw`, `yield` and `=>`, and in the `(` of conditions.
 const isWrappedWhenBroken = (path, options) => {
   const { node, parent, key } = path
   return (
-    ['ReturnStatement', 'ThrowStatement'].includes(parent.type) ||
+    ['ReturnStatement', 'ThrowStatement', 'YieldExpression'].includes(
+      parent.type
+    ) ||
     (key === 'test' && isConditionStatement(parent)) ||
     (key === 'body' && parent.type === 'ArrowFunctionExpression') ||
     (isAssignedValue(path) && shouldWrapRightSide(node, parent, options))

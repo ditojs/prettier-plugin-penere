@@ -72,9 +72,10 @@ const isMemberExpression = node => (
   node?.type === 'OptionalMemberExpression'
 )
 
-const isReturnOrThrowStatement = node => (
+const isReturnLike = node => (
   node?.type === 'ReturnStatement' ||
-  node?.type === 'ThrowStatement'
+  node?.type === 'ThrowStatement' ||
+  node?.type === 'YieldExpression'
 )
 
 // The TypeScript and Flow operators after an expression: `!`, `as`, `satisfies`.
@@ -186,17 +187,14 @@ function printBinaryishExpression(
       parent.type === 'WhileStatement' ||
       parent.type === 'SwitchStatement' ||
       parent.type === 'DoWhileStatement' ||
-      // PENERE: Respect breaks in assignments, variable declarations, returns
-      // and calls.
+      // PENERE: Respect breaks in assignments, variable declarations, returns,
+      // yields and calls.
       parent.type === 'AssignmentExpression' ||
       parent.type === 'VariableDeclarator' ||
       parent.type === 'ReturnStatement' ||
+      parent.type === 'YieldExpression' ||
       isCallExpression(parent)
     )
-  )
-  const isHackPipeline = (
-    node.operator === '|>' &&
-    path.root.extra?.__isUsingHackPipeline
   )
 
   // PENERE: A level in parentheses breaks with them, as the next run breaks it
@@ -213,10 +211,6 @@ function printBinaryishExpression(
 
   if (isInsideParenthesis && !isCallExpression(parent)) {
     return parts
-  }
-
-  if (isHackPipeline) {
-    return group(parts)
   }
 
   // Break between the parens in unaries or in a member or specific call
@@ -272,7 +266,7 @@ function printBinaryishExpression(
   // is already indented accordingly. We should indent sub-expressions where the
   // first case isn't indented.
   const shouldNotIndent = (
-    isReturnOrThrowStatement(parent) || (
+    isReturnLike(parent) || (
       parent.type === 'JSXExpressionContainer' &&
       grandparent.type === 'JSXAttribute'
     ) ||
@@ -511,11 +505,14 @@ function printBinaryishExpressions(
           ]
     ]
   } else {
-    const isHackPipeline = (
+    // PENERE: Pipelines with `%` nest on the right: `a |> (b(%) |> c(%))`.
+    // Print the ones that the source writes without parentheses as one chain.
+    const isPipelineContinued = (
       operator === '|>' &&
-      path.root.extra?.__isUsingHackPipeline
+      node.right.operator === '|>' &&
+      !isParenthesized(node.right, options)
     )
-    const rightContent = isHackPipeline
+    const rightContent = isPipelineContinued
       ? path.call(
           () =>
             printBinaryishExpressions(

@@ -377,7 +377,7 @@ with the operator at the end of the line before. Line breaks right inside
 parentheses belong to the operand in them, not to the level around it. A level
 that doesn't break stays on one line if it fits.
 
-- After `return`, `throw`, `=` and `=>`, and in conditions, a broken
+- After `return`, `throw`, `yield`, `=` and `=>`, and in conditions, a broken
   expression is wrapped in parentheses. One that only breaks inside the
   parentheses of its first operand isn't: `x = (` … `) / h`.
 - A level that doesn't break keeps its operators on the lines around operands
@@ -697,9 +697,9 @@ const a = b * c + d
 
 ## Compatibility
 
-- **Prettier `~3.9.0`.** Penere adjusts the documents Prettier builds, so it
-  depends on Prettier's internals, and is released for each Prettier minor
-  version. Penere has its own version number.
+- **Prettier 3.9 and 3.10.** Penere adjusts the documents Prettier builds, so
+  it depends on Prettier's internals, and each Prettier minor version needs a
+  release of Penere that supports it. Penere has its own version number.
 - **Languages:** JavaScript, TypeScript, Flow and JSX, with the `babel`,
   `babel-flow`, `babel-ts`, `flow`, `typescript`, `acorn`, `espree` and
   `meriyah` parsers. JavaScript embedded in other languages, like Vue or
