@@ -12,6 +12,7 @@ The changes of each release of Penere.
 ### Fixes
 
 - `(a < b) > (c)` keeps its parentheses, which TypeScript reads as the call `a<b>(c)` without them.
+- `a!` in Flow, which Prettier 3.10 supports, prints like in TypeScript: `operatorWrap` breaks between the parentheses before it, and `memberChainWrap` keeps chains after it expanded.
 
 ## 0.8.0 (2026-12-22)
 

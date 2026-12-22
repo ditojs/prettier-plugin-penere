@@ -27,6 +27,12 @@ export const getOption = (options, name) => (
 
 export const isDocType = (doc, type) => doc?.type === type
 
+// `a!` in TypeScript and Flow.
+export const isNonNullExpression = node => (
+  node?.type === 'TSNonNullExpression' ||
+  node?.type === 'NonNullExpression'
+)
+
 // The index of the code character before `index`, skipping whitespace and the
 // comments of the file, or -1.
 export function getPreviousCodeIndex(text, index, options) {

@@ -6,7 +6,7 @@ import {
   printLeadingComments
 } from '../comments.js'
 import { cleanDoc } from '../doc-utils.js'
-import { isLiteral } from '../utils.js'
+import { isLiteral, isNonNullExpression } from '../utils.js'
 import { shouldFlatten as shouldFlattenOperators } from '../precedence.js'
 import {
   getLevel,
@@ -79,15 +79,16 @@ const isReturnLike = node => (
 )
 
 // The TypeScript and Flow operators after an expression: `!`, `as`, `satisfies`.
-const isPostfixTypeOperation = node =>
+const isPostfixTypeOperation = node => (
+  isNonNullExpression(node) ||
   [
-    'TSNonNullExpression',
     'TSAsExpression',
     'TSSatisfiesExpression',
     'AsExpression',
     'AsConstExpression',
     'SatisfiesExpression'
   ].includes(node?.type)
+)
 
 const isJsxElement = node => (
   node?.type === 'JSXElement' ||

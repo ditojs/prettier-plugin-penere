@@ -1,6 +1,7 @@
 import { doc, util } from 'prettier'
 import {
   isDocType,
+  isNonNullExpression,
   isPreserved,
   printRows,
   replaceDocs,
@@ -198,7 +199,7 @@ function getMemberChainNodes(node) {
       current = current.object
     } else if (current.type === 'ChainExpression') {
       current = current.expression
-    } else if (current.type === 'TSNonNullExpression') {
+    } else if (isNonNullExpression(current)) {
       nodes.unshift(current)
       current = current.expression
     } else {
